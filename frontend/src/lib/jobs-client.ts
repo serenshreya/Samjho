@@ -243,6 +243,7 @@ export async function createJob(
     const response = await computeRequestTimeout(
       fetch(`${API_BASE}/api/v1/jobs`, {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           source_url: payload.source_url,
@@ -291,6 +292,7 @@ export async function getJob(
     const response = await computeRequestTimeout(
       fetch(`${API_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}`, {
         method: "GET",
+        credentials: "include",
         signal: controller.signal,
       }),
       controller,
@@ -346,7 +348,10 @@ export async function submitTranscriptFallback(
         };
 
     const response = await computeRequestTimeout(
-      fetch(`${API_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/transcript`, init),
+      fetch(`${API_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/transcript`, {
+        ...init,
+        credentials: "include",
+      }),
       controller,
       options.timeoutMs ?? 20000,
     );
@@ -449,4 +454,154 @@ export async function waitForJobCompletion(
   }
 
   throw new JobApiError(mapJobError("JOB_TIMEOUT"));
+}
+
+export interface StudySetChunk {
+  id: string;
+  chunk_index: number;
+  text: string;
+  page_num?: number | null;
+  start_sec?: number | null;
+  end_sec?: number | null;
+}
+
+export interface StudySetPayload {
+  job: JobResponseDTO;
+  source: {
+    id: string;
+    title: string;
+    source_type: string;
+    canonical_url: string;
+    author?: string | null;
+    license: string;
+    attribution: string;
+    quality_score: number;
+    fetched_at: string;
+  } | null;
+  chunks: StudySetChunk[];
+}
+
+export async function uploadDocumentSource(
+  file: File,
+  params: { language: string; noteStyle: string; outputProfile?: string },
+  options: { signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<JobResponseDTO> {
+  const controller = new AbortController();
+  const forwardAbort = () => controller.abort();
+  options.signal?.addEventListener("abort", forwardAbort, { once: true });
+
+  const form = new FormData();
+  form.append("file", file);
+  form.append("language", params.language);
+  form.append("note_style", params.noteStyle);
+  form.append("output_profile", params.outputProfile ?? "standard");
+
+  try {
+    const response = await computeRequestTimeout(
+      fetch(`${API_BASE}/api/v1/sources/upload`, {
+        method: "POST",
+        credentials: "include",
+        body: form,
+        signal: controller.signal,
+      }),
+      controller,
+      options.timeoutMs ?? 30000,
+    );
+    const data = (await response.json().catch(() => ({}))) as Partial<
+      JobResponseDTO & { message?: string; hint?: string }
+    >;
+    if (!response.ok) {
+      throw new JobApiError(mapJobError(data.error_code, data.message, data.hint));
+    }
+    return data as JobResponseDTO;
+  } catch (err) {
+    if (err instanceof JobApiError) throw err;
+    if (err instanceof DOMException && err.name === "AbortError") {
+      if (options.signal?.aborted) throw err;
+      throw new JobApiError(mapJobError("PROVIDER_TIMEOUT"));
+    }
+    throw new JobApiError(mapJobError("NETWORK_ERROR"));
+  } finally {
+    options.signal?.removeEventListener("abort", forwardAbort);
+  }
+}
+
+export async function retryJob(jobId: string): Promise<JobResponseDTO> {
+  const response = await fetch(`${API_BASE}/api/v1/jobs/${encodeURIComponent(jobId)}/retry`, {
+    method: "POST",
+    credentials: "include",
+  });
+  const data = (await response.json().catch(() => ({}))) as Partial<
+    JobResponseDTO & { message?: string; hint?: string }
+  >;
+  if (!response.ok) {
+    throw new JobApiError(mapJobError(data.error_code, data.message, data.hint));
+  }
+  return data as JobResponseDTO;
+}
+
+export async function getStudySet(jobId: string): Promise<StudySetPayload> {
+  const response = await fetch(`${API_BASE}/api/v1/study-sets/${encodeURIComponent(jobId)}`, {
+    method: "GET",
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new JobApiError(mapJobError("NETWORK_ERROR", "Could not load study workspace."));
+  }
+  return (await response.json()) as StudySetPayload;
+}
+
+export async function simplifyText(
+  jobId: string,
+  text: string,
+  language: string,
+): Promise<string> {
+  const response = await fetch(
+    `${API_BASE}/api/v1/study-sets/${encodeURIComponent(jobId)}/simplify`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, language }),
+    },
+  );
+  const data = (await response.json().catch(() => ({}))) as {
+    simplified?: string;
+    error_code?: string;
+    message?: string;
+    hint?: string;
+  };
+  if (!response.ok || !data.simplified) {
+    throw new JobApiError(mapJobError(data.error_code, data.message, data.hint));
+  }
+  return data.simplified;
+}
+
+export async function exportStudySet(
+  jobId: string,
+  format: "pdf" | "docx",
+): Promise<Blob> {
+  const response = await fetch(
+    `${API_BASE}/api/v1/study-sets/${encodeURIComponent(jobId)}/export`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ format }),
+    },
+  );
+  if (!response.ok) {
+    throw new JobApiError(mapJobError("NETWORK_ERROR", `Failed to export ${format.toUpperCase()}.`));
+  }
+  return response.blob();
+}
+
+export async function deleteSource(sourceId: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/v1/sources/${encodeURIComponent(sourceId)}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new JobApiError(mapJobError("NETWORK_ERROR", "Could not delete source."));
+  }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, FileUp, Link2, RotateCw, X } from "lucide-react";
 
 import type { PreviewTab } from "@/components/home/HeroSection";
@@ -14,6 +15,7 @@ import {
   mapJobError,
   saveDraft,
   submitTranscriptFallback,
+  uploadDocumentSource,
   waitForJobCompletion,
   type JobResponseDTO,
 } from "@/lib/jobs-client";
@@ -40,6 +42,7 @@ const TABS: { id: PreviewTab; label: string }[] = [
 ];
 
 export function StudyInputEngine({ activeTab, onTabChange }: StudyInputEngineProps) {
+  const router = useRouter();
   const { themeId } = useTheme();
   const [inputValue, setInputValue] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -209,8 +212,17 @@ export function StudyInputEngine({ activeTab, onTabChange }: StudyInputEnginePro
       const trimmed = inputValue.trim();
       const looksLikeUrl = /^https?:\/\//i.test(trimmed);
 
-      if (!looksLikeUrl || selectedFile) {
-        // Non-URL topic or file upload stays previewable cleanly until Phase 2 upload endpoint lands.
+      if (selectedFile) {
+        const uploadedJob = await uploadDocumentSource(
+          selectedFile,
+          { language, noteStyle, outputProfile: "standard" },
+          { signal: controller.signal },
+        );
+        router.push(`/processing/${uploadedJob.id}`);
+        return;
+      }
+
+      if (!looksLikeUrl) {
         const matched = PRESET_SAMPLES.find(
           (s) =>
             trimmed.toLowerCase().includes(s.id.replace("-", " ")) ||
@@ -219,13 +231,11 @@ export function StudyInputEngine({ activeTab, onTabChange }: StudyInputEnginePro
         if (matched) {
           setActiveSample(matched);
           setPreviewLabel(matched.label);
-        } else if (selectedFile) {
-          setPreviewLabel(selectedFile.name);
         } else {
           setPreviewLabel(trimmed.slice(0, 56));
         }
         setStatusMessage(
-          "Preview ready below. Paste a public YouTube URL to run the live backend job queue.",
+          "Sample preview updated below. Paste a Wikipedia/YouTube URL or upload a PDF/DOCX/PPTX for live processing.",
         );
         return;
       }
@@ -241,24 +251,18 @@ export function StudyInputEngine({ activeTab, onTabChange }: StudyInputEnginePro
         { signal: controller.signal },
       );
 
-      if (
-        job.status === "COMPLETED" ||
-        job.status === "FAILED" ||
-        job.status === "NEEDS_USER_TRANSCRIPT"
-      ) {
+      if (job.status === "COMPLETED") {
+        router.push(`/study/${job.id}`);
+        return;
+      }
+
+      if (job.status === "FAILED" || job.status === "NEEDS_USER_TRANSCRIPT") {
         applyJobOutcome(job);
         return;
       }
 
-      setStatusMessage(`${job.progress_pct}% · ${job.stage_message}`);
-      const finalJob = await waitForJobCompletion(job.id, {
-        signal: controller.signal,
-        lastEventSeq: job.last_event_seq,
-        onProgress: (ev) => {
-          setStatusMessage(`${ev.progress_pct}% · ${ev.message}`);
-        },
-      });
-      applyJobOutcome(finalJob);
+      router.push(`/processing/${job.id}`);
+      return;
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       const mapped = err instanceof JobApiError ? err.mapped : mapJobError("NETWORK_ERROR");
@@ -415,6 +419,10 @@ export function StudyInputEngine({ activeTab, onTabChange }: StudyInputEnginePro
           <p className="text-center text-xs text-[var(--text-muted)] px-2">
             <strong className="text-[var(--accent-bright)]">{currentStyleMeta.label}:</strong>{" "}
             {currentStyleMeta.origin}
+          </p>
+          <p className="text-center text-[11px] text-[var(--text-muted)]/85 px-2">
+            Privacy notice: Uploads are private and deletable. On the free Gemini tier, submitted
+            text may be used to improve Google&apos;s models.
           </p>
 
           {/* Honest Error State with Retry */}

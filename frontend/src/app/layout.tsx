@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Cinzel, Cormorant_Garamond, Inter, Lora } from "next/font/google";
 
+import { MusicProvider } from "@/components/layout/MusicPlayer";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import "./globals.css";
 
@@ -78,7 +79,9 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <MusicProvider>{children}</MusicProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

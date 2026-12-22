@@ -4,9 +4,9 @@ import { themeToCssVars } from "@/themes/css";
 import { allThemes, coreThemes, DEFAULT_THEME_ID, getThemeById } from "@/themes/registry";
 
 describe("theme token registry", () => {
-  it("defaults to espresso-crema", () => {
-    expect(DEFAULT_THEME_ID).toBe("espresso-crema");
-    expect(getThemeById("non-existent-theme").id).toBe("espresso-crema");
+  it("defaults to grand-hall when optional pack is enabled", () => {
+    expect(DEFAULT_THEME_ID).toBe("grand-hall");
+    expect(getThemeById("non-existent-theme").id).toBe("grand-hall");
   });
 
   it("ships all three required core themes", () => {

@@ -4,16 +4,16 @@ import { latteTheme } from "./core/latte";
 import { hogwartsThemePack } from "./packs/hogwarts-pack";
 import type { ThemePack, ThemeTokens } from "./schema";
 
-export const DEFAULT_THEME_ID = "espresso-crema";
+const optionalPackEnabled =
+  process.env.NEXT_PUBLIC_ENABLE_HOGWARTS_PACK !== "false";
+
+export const DEFAULT_THEME_ID = optionalPackEnabled ? "grand-hall" : "espresso-crema";
 
 export const coreThemes: ThemeTokens[] = [
   espressoCremaTheme,
   latteTheme,
   chatStyleTheme,
 ];
-
-const optionalPackEnabled =
-  process.env.NEXT_PUBLIC_ENABLE_HOGWARTS_PACK !== "false";
 
 export const optionalPacks: ThemePack[] = optionalPackEnabled
   ? [hogwartsThemePack]
@@ -25,7 +25,11 @@ export const allThemes: ThemeTokens[] = [
 ];
 
 export function getThemeById(id: string | null | undefined): ThemeTokens {
-  return allThemes.find((theme) => theme.id === id) ?? espressoCremaTheme;
+  return (
+    allThemes.find((theme) => theme.id === id) ??
+    allThemes.find((theme) => theme.id === DEFAULT_THEME_ID) ??
+    espressoCremaTheme
+  );
 }
 
 export function getSortingQuiz() {
