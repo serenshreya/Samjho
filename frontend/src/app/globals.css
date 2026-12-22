@@ -1,0 +1,286 @@
+@import "tailwindcss";
+
+:root {
+  /* Default Espresso & Crema fallback before hydration */
+  --bg-void: #0f0a07;
+  --bg-deep: #18100b;
+  --bg-surface: #231710;
+  --vellum: #f4eadb;
+  --vellum-deep: #e6d5bc;
+  --ink: #261810;
+  --ink-soft: #5b4130;
+  --accent: #d6a46c;
+  --accent-bright: #f4d6a8;
+  --accent-dim: rgba(214, 164, 108, 0.22);
+  --accent-glow: rgba(214, 164, 108, 0.16);
+  --primary-cta: #8f4a22;
+  --primary-cta-text: #fff7eb;
+  --watermark: rgba(214, 164, 108, 0.055);
+  --border-hair: rgba(214, 164, 108, 0.26);
+  --text-main: #f8efe4;
+  --text-muted: #cab5a0;
+  --wax: #7c321c;
+  --shadow-ambient: rgba(0, 0, 0, 0.72);
+  --status-weak: #d95c5c;
+  --status-review: #e6b34b;
+  --status-mastered: #5bbf88;
+  --grain-opacity: 0.55;
+  --font-display: var(--font-cinzel), Georgia, serif;
+  --font-editorial: var(--font-cormorant), Georgia, serif;
+  --font-body: var(--font-lora), Georgia, serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-void);
+  color: var(--text-main);
+  font-family: var(--font-body);
+  overflow-x: hidden;
+  transition: background-color 0.6s cubic-bezier(0.22, 1, 0.36, 1), color 0.4s ease;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+}
+
+.font-body {
+  font-family: var(--font-body);
+}
+
+/* Ambient textured stage inspired by the archive reference */
+.stage-bg {
+  background:
+    radial-gradient(circle at 50% 34%, var(--accent-glow) 0%, transparent 56%),
+    radial-gradient(circle at 12% 78%, var(--accent-dim) 0%, transparent 42%),
+    linear-gradient(175deg, var(--bg-deep) 0%, var(--bg-void) 100%);
+}
+
+.grain-overlay {
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+.vellum-surface {
+  background: radial-gradient(
+    circle at 18% 12%,
+    var(--vellum) 0%,
+    var(--vellum-deep) 100%
+  );
+  color: var(--ink);
+  box-shadow: inset 0 0 70px rgba(84, 56, 26, 0.12);
+}
+
+.watermark-hero {
+  font-family: var(--font-display);
+  font-weight: 800;
+  color: var(--watermark);
+  letter-spacing: 0.09em;
+  line-height: 0.85;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}
+
+.arch-frame {
+  box-shadow: inset 0 0 110px rgba(0, 0, 0, 0.4);
+}
+
+[data-theme-mode="light"] .arch-frame {
+  box-shadow: inset 0 0 85px rgba(72, 48, 22, 0.16);
+}
+
+/* Tactile stationery details */
+.washi-tape {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  width: 64px;
+  height: 18px;
+  background: linear-gradient(
+    90deg,
+    rgba(226, 209, 174, 0.72),
+    rgba(245, 234, 208, 0.88),
+    rgba(215, 194, 152, 0.7)
+  );
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(2px);
+  z-index: 10;
+  pointer-events: none;
+}
+
+.corner-brass {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-color: var(--accent);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.c-tl {
+  top: 8px;
+  left: 8px;
+  border-top: 1.5px solid;
+  border-left: 1.5px solid;
+}
+
+.c-tr {
+  top: 8px;
+  right: 8px;
+  border-top: 1.5px solid;
+  border-right: 1.5px solid;
+}
+
+.c-bl {
+  bottom: 8px;
+  left: 8px;
+  border-bottom: 1.5px solid;
+  border-left: 1.5px solid;
+}
+
+.c-br {
+  bottom: 8px;
+  right: 8px;
+  border-bottom: 1.5px solid;
+  border-right: 1.5px solid;
+}
+
+.wax-seal {
+  background: radial-gradient(circle at 35% 30%, #c65d47 0%, var(--wax) 65%, #240906 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 2px 4px rgba(255, 255, 255, 0.2);
+}
+
+.input-shell {
+  background: color-mix(in srgb, var(--bg-deep) 88%, transparent);
+  border: 1px solid var(--border-hair);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 20px 48px -14px var(--shadow-ambient), 0 0 28px -12px var(--accent-dim);
+}
+
+[data-theme-mode="light"] .input-shell {
+  background: rgba(255, 251, 243, 0.94);
+  color: var(--ink);
+}
+
+.input-shell:focus-within {
+  border-color: var(--accent-bright);
+  box-shadow: 0 20px 48px -14px var(--shadow-ambient), 0 0 0 3px var(--accent-dim);
+}
+
+/* 3D Perspective & Flip Cards */
+.perspective-stage {
+  perspective: 1400px;
+}
+
+.flip-inner {
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+.flipped .flip-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-back {
+  transform: rotateY(180deg);
+}
+
+/* Ambient float & lantern animations (disabled in Calm Mode / reduced motion) */
+@keyframes floatBob {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(var(--rot, 0deg));
+  }
+  50% {
+    transform: translateY(-8px) rotate(var(--rot, 0deg));
+  }
+}
+
+.bob-1 {
+  --rot: -2.2deg;
+  animation: floatBob 6.4s ease-in-out infinite;
+}
+.bob-2 {
+  --rot: 2deg;
+  animation: floatBob 7.2s ease-in-out infinite 0.7s;
+}
+.bob-3 {
+  --rot: -1.6deg;
+  animation: floatBob 6.8s ease-in-out infinite 1.2s;
+}
+.bob-4 {
+  --rot: 2.6deg;
+  animation: floatBob 7.5s ease-in-out infinite 0.3s;
+}
+
+@keyframes lanternSway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+.lantern-sway {
+  transform-origin: top center;
+  animation: lanternSway 5.5s ease-in-out infinite;
+}
+
+/* Visible accessible focus rings everywhere */
+:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+/* Respect Calm Mode and OS reduced-motion preferences */
+[data-calm="true"] .bob-1,
+[data-calm="true"] .bob-2,
+[data-calm="true"] .bob-3,
+[data-calm="true"] .bob-4,
+[data-calm="true"] .lantern-sway {
+  animation: none !important;
+  transform: none !important;
+}
+
+[data-calm="true"] .flip-inner {
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .bob-1,
+  .bob-2,
+  .bob-3,
+  .bob-4,
+  .lantern-sway {
+    animation: none !important;
+    transform: none !important;
+  }
+  .flip-inner {
+    transition-duration: 0.01ms !important;
+  }
+}
