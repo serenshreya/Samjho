@@ -27,11 +27,14 @@ venv/
 *.key
 
 # Local storage & user uploads (NEVER commit user files)
-storage/
-uploads/
+/storage/
+backend/storage/
+/uploads/
 tmp/
 *.db
 *.sqlite3
+# Do not commit unverified/copyrighted local audio tracks
+frontend/public/audio/theme.mp3
 
 # OS / Editor
 *.tsbuildinfo
