@@ -3,6 +3,8 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE IF NOT EXISTS sources (
     id              VARCHAR(36) PRIMARY KEY,
+    owner_id        VARCHAR(64) NOT NULL DEFAULT 'public',
+    storage_key     TEXT,
     source_type     VARCHAR(32) NOT NULL,
     canonical_url   TEXT NOT NULL,
     external_id     VARCHAR(128),
@@ -41,6 +43,7 @@ CREATE INDEX IF NOT EXISTS idx_source_chunks_embedding_hnsw
 
 CREATE TABLE IF NOT EXISTS jobs (
     id                  VARCHAR(36) PRIMARY KEY,
+    owner_id            VARCHAR(64) NOT NULL DEFAULT 'public',
     idempotency_key     VARCHAR(64) NOT NULL UNIQUE,
     source_id           VARCHAR(36) REFERENCES sources(id) ON DELETE SET NULL,
     canonical_url       TEXT NOT NULL,

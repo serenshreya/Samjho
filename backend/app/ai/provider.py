@@ -36,3 +36,7 @@ class LLMProvider(ABC):
         output_profile: str,
     ) -> StudyOutputSchema:
         """Generate schema-validated, chunk-cited study notes (with map-reduce for long sources)."""
+
+    async def simplify_paragraph(self, *, text: str, language: str) -> str:
+        """Re-explain a paragraph more simply ('Samajh nahi aaya')."""
+        return f"Simple version ({language}): {text}"

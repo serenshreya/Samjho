@@ -12,9 +12,12 @@ from app.db.session import Database
 from app.domain.errors import ErrorCode, SamjhoDomainError
 from app.domain.schemas import JobStatus
 from app.ingestion.chunker import chunk_segments, compute_content_hash
+from app.ingestion.documents import extract_document_segments, score_source_quality
 from app.ingestion.transcripts import TranscriptSegment, parse_transcript
+from app.ingestion.wikipedia import WikipediaClient
 from app.ingestion.youtube import YouTubeIngestionClient
 from app.queue.manager import JobQueueService
+from app.storage.adapter import LocalPrivateStorage
 
 
 class StudyPipelineRunner:
@@ -28,6 +31,8 @@ class StudyPipelineRunner:
         queue: JobQueueService,
         youtube_client: YouTubeIngestionClient,
         provider: LLMProvider,
+        wikipedia_client: WikipediaClient | None = None,
+        storage: LocalPrivateStorage | None = None,
         worker_id: str = "samjho-worker-1",
     ) -> None:
         self.db = db
@@ -35,6 +40,8 @@ class StudyPipelineRunner:
         self.queue = queue
         self.youtube_client = youtube_client
         self.provider = provider
+        self.wikipedia_client = wikipedia_client
+        self.storage = storage
         self.worker_id = worker_id
 
     async def execute_job(
@@ -220,11 +227,57 @@ class StudyPipelineRunner:
             )
             segments = extracted.segments
             metadata_json["extraction_method"] = extracted.extraction_method
+        elif source_type == "wikipedia":
+            if self.wikipedia_client is None:
+                raise SamjhoDomainError(
+                    ErrorCode.UNSUPPORTED_SOURCE,
+                    "Wikipedia client is not configured.",
+                    retryable=False,
+                    http_status=500,
+                )
+            article = await self.wikipedia_client.fetch_article(canonical_url)
+            title = article.title
+            author = "Wikipedia contributors"
+            license_name = article.license
+            attribution = article.attribution
+            segments = article.segments
+            metadata_json = {"extraction_method": "wikipedia_mediawiki_api", "canonical_url": article.canonical_url}
+        elif source_type in {"pdf", "docx", "pptx", "txt", "srt", "vtt"}:
+            with self.db.session_factory() as db:
+                src = db.get(SourceRecord, source_id)
+                if src is None or not src.storage_key or self.storage is None:
+                    raise SamjhoDomainError(
+                        ErrorCode.JOB_NOT_FOUND,
+                        "Uploaded source file could not be loaded from private storage.",
+                        retryable=False,
+                        http_status=404,
+                    )
+                title = src.title
+                author = src.author
+                license_name = src.license
+                attribution = src.attribution
+                storage_key = src.storage_key
+                metadata_json = dict(src.metadata_json or {})
+            raw_bytes = self.storage.get_bytes(storage_key)
+            if raw_bytes is None:
+                raise SamjhoDomainError(
+                    ErrorCode.JOB_NOT_FOUND,
+                    "Stored file is missing or was deleted.",
+                    retryable=False,
+                    http_status=404,
+                )
+            segments, page_count = extract_document_segments(
+                title,
+                raw_bytes,
+                max_pdf_pages=self.settings.max_pdf_pages,
+            )
+            metadata_json["page_count"] = page_count
+            metadata_json["extraction_method"] = f"document_parser:{source_type}"
         else:
             raise SamjhoDomainError(
                 ErrorCode.UNSUPPORTED_SOURCE,
-                f"Automated extractor for '{source_type}' is not enabled in this pipeline yet.",
-                hint="Paste a public YouTube link or upload a transcript file (.txt, .srt, .vtt).",
+                f"Automated extractor for '{source_type}' is not enabled yet.",
+                hint="Upload a PDF/DOCX/PPTX/TXT/SRT/VTT file, or paste a Wikipedia or public YouTube link.",
                 retryable=False,
                 http_status=400,
             )
@@ -237,7 +290,6 @@ class StudyPipelineRunner:
                 JobStatus.CHUNKING,
                 progress_pct=45,
                 message="Chunking source with timestamp/page citations.",
-                source_id=source_id,
             )
             self.queue.heartbeat(db, job_id, self.worker_id)
 
@@ -274,7 +326,7 @@ class StudyPipelineRunner:
                 license_name=license_name,
                 attribution=attribution,
                 content_hash=content_hash,
-                quality_score=80 if segments else 0,
+                quality_score=score_source_quality(segments, source_type=source_type),
                 metadata_json=metadata_json,
                 chunks=chunks,
                 embeddings=embeddings,
@@ -328,7 +380,7 @@ class StudyPipelineRunner:
                 source_id=source_id,
                 result_json=result_payload,
             )
-            if supplied_transcript is None:
+            if supplied_transcript is None and source_type not in {"pdf", "docx", "pptx", "txt", "srt", "vtt"}:
                 self.queue.store_cache_entry(
                     db,
                     cache_key=idempotency_key,

@@ -154,6 +154,8 @@ class JobQueueService:
         language: str,
         note_style: str,
         idempotency_key: str | None = None,
+        owner_id: str = "public",
+        source_id: str | None = None,
     ) -> tuple[JobRecord, bool]:
         """Return (job, created_new). Serves cached public results idempotently."""
         key = idempotency_key or compute_idempotency_key(
@@ -168,10 +170,11 @@ class JobQueueService:
             return existing, False
 
         now = datetime.now(UTC)
-        cached = self.get_cache_entry(db, key)
+        cached = self.get_cache_entry(db, key) if source_id is None else None
         if cached is not None:
             job = JobRecord(
                 id=str(uuid.uuid4()),
+                owner_id=owner_id,
                 idempotency_key=key,
                 source_id=cached.source_id,
                 canonical_url=canonical_url,
@@ -203,7 +206,9 @@ class JobQueueService:
 
         job = JobRecord(
             id=str(uuid.uuid4()),
+            owner_id=owner_id,
             idempotency_key=key,
+            source_id=source_id,
             canonical_url=canonical_url,
             source_type=source_type,
             output_profile=output_profile,
@@ -293,6 +298,26 @@ class JobQueueService:
         db.commit()
         db.refresh(job)
         return job
+
+    def claim_next_queued_job(self, db: Session, worker_id: str) -> JobRecord | None:
+        """
+        Claim the next QUEUED job safely across concurrent workers.
+        Uses PostgreSQL `FOR UPDATE SKIP LOCKED` when running on PostgreSQL.
+        """
+        stmt = (
+            select(JobRecord)
+            .where(JobRecord.status == JobStatus.QUEUED.value)
+            .order_by(JobRecord.created_at.asc())
+            .limit(1)
+        )
+        dialect_name = db.bind.dialect.name if db.bind is not None else ""
+        if dialect_name == "postgresql":
+            stmt = stmt.with_for_update(skip_locked=True)
+
+        job = db.scalar(stmt)
+        if job is None:
+            return None
+        return self.acquire_lease(db, job.id, worker_id)
 
     def acquire_lease(self, db: Session, job_id: str, worker_id: str) -> JobRecord | None:
         job = db.get(JobRecord, job_id)

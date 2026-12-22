@@ -29,6 +29,8 @@ class SourceRecord(Base):
     __tablename__ = "sources"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(64), nullable=False, default="public", index=True)
+    storage_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_type: Mapped[str] = mapped_column(String(32), nullable=False)
     canonical_url: Mapped[str] = mapped_column(Text, nullable=False, index=True)
     external_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
@@ -74,6 +76,7 @@ class JobRecord(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(64), nullable=False, default="public", index=True)
     idempotency_key: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     source_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("sources.id", ondelete="SET NULL"), nullable=True
